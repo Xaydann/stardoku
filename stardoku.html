@@ -1091,7 +1091,7 @@ html[data-gaps="1"] #board .cell.hl-focus::after { border-radius:5px; }
       interstitialReady: function(){ return !!S.interstitialReady; },
       rewardedReady: function(){ return !!S.rewardedReady; },
       interstitial: function(){ return call('interstitial', null, 60000).then(function(v){ return !!v; }); },
-      rewarded: function(){ return call('rewarded', null, 120000).then(function(v){ return !!v; }); }
+      rewarded: function(){ return call('rewarded', null, 120000).then(function(v){ return (v===true||v===false)?v:(v==null?null:(typeof v==='object'?(v.earned===true||v.rewarded===true||v.ok===true):!!v)); }); }
     },
     iap: {
       available: function(){ return !!(S.storeReady && S.price); },
@@ -3265,9 +3265,23 @@ async function afterResult(go){
 }
 // Solve counting is separate from ad counting, so the grace period is honest.
 function countSolve(){ const p=Store.get(); p.solveCount=(p.solveCount||0)+1; Store.save(); }
+/* The native reward flag has been unreliable on real devices (the SDK can report
+   the reward after the ad has closed). An ad that stayed up for 12 s or more was
+   watched, so it earns the revive whatever the flag says. Each attempt is logged
+   for the hidden diagnostics panel. */
+const AD_WATCHED_SECS=12;
 async function watchRewarded(){
-  if(!adReady('rewarded')) return false;
-  try{ return !!(await window.SDBridge.ads.rewarded()); }catch(e){ return false; }
+  if(!adReady('rewarded')){ logAd('rewarded: not loaded'); return false; }
+  const t0=Date.now(); let v;
+  try{ v=await window.SDBridge.ads.rewarded(); }catch(e){ v='error '+(e&&e.message||e); }
+  const secs=Math.round((Date.now()-t0)/1000);
+  const ok=(v===true)||secs>=AD_WATCHED_SECS;
+  logAd('rewarded: native said '+JSON.stringify(v)+' after '+secs+'s, revive '+(ok?'granted':'refused'));
+  return ok;
+}
+function logAd(msg){
+  const t=new Date(), hh=('0'+t.getHours()).slice(-2)+':'+('0'+t.getMinutes()).slice(-2)+':'+('0'+t.getSeconds()).slice(-2);
+  const p=Store.get(); p.adLog=(p.adLog||[]).concat(hh+' '+msg).slice(-8); Store.save();
 }
 function submitScores(){
   const B=window.SDBridge;
@@ -3473,6 +3487,7 @@ function renderDiag(){
   const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
   let html=rows.map(r=>esc(r[0])+': <b>'+esc(r[1])+'</b>').join(' \u00b7 ');
   if(D.errors&&D.errors.length) html+='<br>Recent errors:<br>'+D.errors.map(esc).join('<br>');
+  if(p.adLog&&p.adLog.length) html+='<br>Rewarded ads:<br>'+p.adLog.map(esc).join('<br>');
   el.innerHTML=html;
 }
 

@@ -127,6 +127,11 @@ body { margin:0; color:var(--ink); overscroll-behavior:none;
 @keyframes beckon { 0%,100%{box-shadow:0 0 0 0 rgba(232,198,106,.55);} 50%{box-shadow:0 0 0 9px rgba(232,198,106,0);} }
 
 #screen-game { padding:8px 12px 12px; gap:8px; }
+/* Thumb reach: the board, its progress strip and the buttons sit together at the
+   bottom of the screen; the free space collects above them, where the tutorial and
+   hint cards appear instead of covering the board. */
+#screen-game > .progress-strip { margin-top:auto; }
+#screen-game > .controls-row { margin-bottom:2px; }
 .topbar { display:flex; align-items:center; justify-content:space-between; }
 .tb-left,.tb-right { display:flex; align-items:center; gap:7px; }
 .icon-btn { width:32px; height:32px; border-radius:10px; border:none; background:transparent; color:var(--ink-soft); display:flex; align-items:center; justify-content:center; cursor:pointer; transition:transform .16s cubic-bezier(.22,1,.36,1),color .16s ease,background .16s ease; }
@@ -149,6 +154,9 @@ body { margin:0; color:var(--ink); overscroll-behavior:none;
 @keyframes boardIn { from{opacity:0; transform:scale(.96);} to{opacity:1; transform:none;} }
 .cell { position:relative; display:flex; align-items:center; justify-content:center; cursor:pointer; border-style:solid; border-color:var(--border); border-width:.5px; transition:filter .18s ease, transform .16s cubic-bezier(.22,1,.36,1); }
 .cell:hover { filter:brightness(1.16); }
+html[data-gaps="1"] #board { background:transparent; box-shadow:none; border-radius:12px; }
+html[data-gaps="1"] #board .cell { border-radius:6px; box-shadow:inset 0 0 0 1px rgba(255,255,255,.06); }
+html[data-gaps="1"] #board .cell.hl-focus::after { border-radius:5px; }
 .cell.pressed { transform:scale(.9); filter:brightness(1.22); }
 .cell.celebrating { z-index:6; }
 .cell.shake { animation:shakeCell .44s cubic-bezier(.36,.07,.19,.97) both; }
@@ -177,7 +185,8 @@ body { margin:0; color:var(--ink); overscroll-behavior:none;
 .board-hinting .cell.hl-focus { filter:brightness(1.3) saturate(1.25); }
 .cell.hl-region::after { content:""; position:absolute; inset:0; background:var(--gold); opacity:.11; pointer-events:none; }
 .cell.hl-starve::after { content:""; position:absolute; inset:0; background:var(--danger); opacity:.20; border:1.5px solid var(--danger); pointer-events:none; animation:hlPulse 1.15s ease-in-out infinite; }
-.cell.hl-kill::after { content:""; position:absolute; inset:34%; border-radius:50%; background:var(--danger); opacity:.62; pointer-events:none; }
+.cell.hl-kill::after { content:""; position:absolute; inset:34%; border-radius:50%; background:var(--danger); opacity:.95; box-shadow:0 0 0 2px rgba(255,255,255,.28), 0 0 10px var(--danger); pointer-events:none; }
+.board-hinting .cell.hl-kill { filter:brightness(.9) saturate(.9); }
 .cell.hl-focus::after { content:""; position:absolute; inset:7%; border:2.5px solid var(--gold); border-radius:6px; box-shadow:0 0 14px var(--gold); pointer-events:none; animation:hlPulse 1.15s ease-in-out infinite; }
 @keyframes hlPulse { 0%,100%{opacity:1;} 50%{opacity:.4;} }
 
@@ -193,9 +202,11 @@ body { margin:0; color:var(--ink); overscroll-behavior:none;
 .dust-chip { display:inline-flex; align-items:center; gap:5px; font-size:11px; color:var(--gold); font-variant-numeric:tabular-nums; }
 .dust-chip svg { width:11px; height:11px; }
 
-#hint-panel,#tut-panel { position:fixed; left:0; right:0; bottom:0; z-index:55;
-  padding:13px 13px calc(13px + var(--sab)); display:none; }
-#hint-panel.active,#tut-panel.active { display:block; animation:sheetIn .34s cubic-bezier(.22,1,.36,1) both; }
+#hint-panel,#tut-panel { position:fixed; left:0; right:0; top:0; z-index:55;
+  padding:calc(8px + var(--sat)) 13px 13px; display:none; }
+#hint-panel .sheet,#tut-panel .sheet { box-shadow:0 14px 46px rgba(0,0,0,.6); }
+#hint-panel.active,#tut-panel.active { display:block; animation:sheetDown .34s cubic-bezier(.22,1,.36,1) both; }
+@keyframes sheetDown { from{transform:translateY(-105%); opacity:0;} to{transform:none; opacity:1;} }
 @keyframes sheetIn { from{transform:translateY(105%); opacity:0;} to{transform:none; opacity:1;} }
 .sheet { max-width:520px; margin:0 auto; background:var(--surface-solid); border:1px solid var(--border); border-radius:19px; padding:15px 17px 16px; box-shadow:0 -14px 46px rgba(0,0,0,.6); }
 .sheet-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:9px; }
@@ -208,6 +219,15 @@ body { margin:0; color:var(--ink); overscroll-behavior:none;
 .sheet-text strong { font-weight:650; color:var(--danger); }
 .sheet-actions { display:flex; gap:8px; margin-top:11px; }
 .sheet-actions .btn { margin-top:0; flex:1; padding:11px; font-size:12.5px; }
+.tut-skip { background:none; border:none; color:var(--ink-faint); font-size:10px; letter-spacing:1.4px; padding:4px 0 4px 10px; cursor:pointer; }
+#tut-panel .sheet-text { font-size:15px; line-height:1.55; min-height:0; }
+#screen-game.lesson .hearts, #screen-game.lesson #timer, #screen-game.lesson #badge,
+#screen-game.lesson .progress-strip, #screen-game.lesson .controls-row,
+#screen-game.lesson #dust-game, #screen-game.lesson .hint { visibility:hidden; }
+.howto-rule { display:flex; gap:11px; align-items:flex-start; margin:0 0 9px; }
+.howto-rule span { flex:none; width:20px; height:20px; border-radius:50%; background:rgba(232,198,106,.16); color:var(--gold);
+  font-size:11px; font-weight:700; display:flex; align-items:center; justify-content:center; margin-top:2px; }
+.howto-rule b { color:var(--ink); }
 .await-tag { font-size:10.5px; letter-spacing:1.4px; color:var(--success); text-transform:uppercase; padding:12px 0 2px; text-align:center; animation:hlPulse 1.4s ease-in-out infinite; }
 
 .backdrop { position:fixed; inset:0; background:rgba(4,6,14,.74); backdrop-filter:blur(5px); display:none; align-items:center; justify-content:center; z-index:60;
@@ -746,7 +766,7 @@ body { margin:0; color:var(--ink); overscroll-behavior:none;
       <svg class="ps-svg" id="ps-svg" viewBox="0 0 240 34" preserveAspectRatio="xMidYMid meet"></svg>
     </div>
     <div class="board-wrap"><div id="board"></div></div>
-    <p class="hint"><b>Double-tap</b> to place a star</p>
+    <p class="hint"><b>Tap</b> for an X &nbsp;·&nbsp; <b>Double-tap</b> for a star</p>
     <div class="controls-row">
       <button class="ctrl-btn" id="btn-undo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 015 5v0a5 5 0 01-5 5h-1"/></svg>UNDO</button>
       <button class="ctrl-btn" id="btn-restart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 4v6h6"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>RESET</button>
@@ -842,6 +862,8 @@ body { margin:0; color:var(--ink); overscroll-behavior:none;
   <div class="set-row"><div><div class="set-label">Light sky</div><div class="set-sub">Daytime palette</div></div><div class="switch" id="sw-light"></div></div>
   <div class="set-row"><div><div class="set-label">Colourblind colours</div><div class="set-sub">Region palette chosen to stay distinct for red-green and blue-yellow vision</div></div><div class="switch" id="sw-cb"></div></div>
   <div class="set-row"><div><div class="set-label">Region letters</div><div class="set-sub">Prints a letter in each region so colour is never the only cue</div></div><div class="switch" id="sw-letters"></div></div>
+  <div class="set-row"><div><div class="set-label">Gaps between squares</div><div class="set-sub">Separates every square, with a wider gap between colours</div></div><div class="switch" id="sw-gaps"></div></div>
+  <div class="set-row"><div><div class="set-label">Auto X</div><div class="set-sub">After you place a star, X out every square it rules out</div></div><div class="switch" id="sw-autox"></div></div>
   <div class="set-row"><div><div class="set-label">Bigger text</div><div class="set-sub">Increases type size throughout</div></div><div class="switch" id="sw-bigtext"></div></div>
   <div class="section-label">Motion and feel</div>
   <div class="set-row"><div><div class="set-label">Sound</div><div class="set-sub">Chimes and the dial click</div></div><div class="switch" id="sw-sound"></div></div>
@@ -922,57 +944,12 @@ body { margin:0; color:var(--ink); overscroll-behavior:none;
   <div class="card-eyebrow" style="margin-bottom:10px">HOW TO PLAY</div>
   <div id="howto-pic" class="dia-wrap" style="margin-bottom:12px"></div>
   <div style="font-size:13px;line-height:1.85;color:var(--ink-soft)">
-    Place exactly <b style="color:var(--ink)">one star</b> in every coloured region, every row, and every column.<br><br>
-    No two stars may touch: not even diagonally.<br><br>
-    <b style="color:var(--ink)">Drag</b> across squares to sweep X's on. Drag starting <i>on</i> an X wipes them off again.<br>
-    <b style="color:var(--ink)">Double-tap</b> a square to place a star.<br><br>
-    <span style="color:var(--ink-faint)">Every puzzle can be solved by pure deduction. You never need to guess.</span>
+    <div class="howto-rule"><span>1</span>One star in every <b>colour</b>, <b>row</b> and <b>column</b>.</div>
+    <div class="howto-rule"><span>2</span>Stars never <b>touch</b>, not even at the corners.</div>
+    <div class="howto-rule"><span>3</span><b>Tap</b> for an X (no star here). <b>Double-tap</b> for a star. <b>Drag</b> to X lots at once.</div>
+    <div style="color:var(--ink-faint);margin-top:10px">You never need to guess. Every board can be worked out.</div>
   </div>
-  <button class="btn btn-primary" id="howto-start">START PLAYING</button>
-  <button class="btn btn-ghost" id="howto-lessons">SEE THE LESSONS</button>
-</div></div>
-
-<div id="star-detail"><div class="sheet">
-  <button class="close-x" id="sd-close"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
-  <div id="sd-body"></div>
-</div></div>
-
-<div class="backdrop" id="modal-intro"><div class="card" style="text-align:left">
-  <div class="card-eyebrow" id="intro-title" style="letter-spacing:2.4px;color:var(--gold)"></div>
-  <div id="intro-body" class="intro-body"></div>
-  <button class="btn btn-primary" id="intro-go">GOT IT</button>
-</div></div>
-
-<div class="backdrop" id="modal-ach"><div class="card" style="text-align:left">
-  <button class="close-x" data-close="modal-ach"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
-  <div class="card-eyebrow" style="margin-bottom:12px">ACHIEVEMENTS</div>
-  <div id="ach-list"></div>
-</div></div>
-
-<div class="backdrop" id="modal-calendar"><div class="card" style="text-align:left">
-  <button class="close-x" data-close="modal-calendar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
-  <div class="card-eyebrow" style="margin-bottom:12px">DAILY STAR</div>
-  <div class="cal-head"><button class="text-btn" id="cal-prev">&lsaquo;</button><div class="cal-month" id="cal-month"></div><button class="text-btn" id="cal-next">&rsaquo;</button></div>
-  <div class="cal-grid" id="cal-grid"></div>
-  <div style="display:flex;gap:14px;justify-content:center;margin-top:14px;font-size:10px;color:var(--ink-faint)">
-    <span><span style="display:inline-block;width:9px;height:9px;border-radius:3px;background:rgba(232,198,106,.5);vertical-align:-1px"></span> solved</span>
-    <span><span style="display:inline-block;width:9px;height:9px;border-radius:3px;background:rgba(232,115,107,.5);vertical-align:-1px"></span> lost</span>
-    <span><span style="display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--ink-faint);opacity:.4;vertical-align:-1px"></span> missed</span>
-  </div>
-  <button class="btn btn-primary" id="cal-play">PLAY TODAY</button>
-</div></div>
-<div class="backdrop" id="modal-howto"><div class="card" style="text-align:left">
-  <button class="close-x" data-close="modal-howto"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
-  <div class="card-eyebrow" style="margin-bottom:10px">HOW TO PLAY</div>
-  <div id="howto-pic" class="dia-wrap" style="margin-bottom:12px"></div>
-  <div style="font-size:13px;line-height:1.85;color:var(--ink-soft)">
-    Place exactly <b style="color:var(--ink)">one star</b> in every coloured region, every row, and every column.<br><br>
-    No two stars may touch: not even diagonally.<br><br>
-    <b style="color:var(--ink)">Drag</b> across squares to sweep X's on. Drag starting <i>on</i> an X wipes them off again.<br>
-    <b style="color:var(--ink)">Double-tap</b> a square to place a star.<br><br>
-    <span style="color:var(--ink-faint)">Every puzzle can be solved by pure deduction. You never need to guess.</span>
-  </div>
-  <button class="btn btn-primary" id="howto-start">START PLAYING</button>
+  <button class="btn btn-primary" id="howto-start">PLAY THE TUTORIAL</button>
   <button class="btn btn-ghost" id="howto-lessons">SEE THE LESSONS</button>
 </div></div>
 
@@ -1035,7 +1012,7 @@ body { margin:0; color:var(--ink); overscroll-behavior:none;
 </div></div>
 
 <div id="tut-panel"><div class="sheet">
-  <div class="sheet-head"><div class="kicker" id="tut-kicker">TUTORIAL</div><div class="dots" id="tut-dots"></div></div>
+  <div class="sheet-head"><div class="kicker" id="tut-kicker">TUTORIAL</div><div class="dots" id="tut-dots"></div><button class="tut-skip" id="tut-skip" style="display:none">SKIP</button></div>
   <div class="sheet-text" id="tut-text"></div>
   <div id="tut-await" class="await-tag" style="display:none"></div>
   <div class="sheet-actions" id="tut-actions">
@@ -2116,6 +2093,8 @@ const Store=(function(){
     if(mem.haptics===undefined) mem.haptics=true;
     if(mem.colourblind===undefined) mem.colourblind=false;
     if(mem.regionLetters===undefined) mem.regionLetters=false;
+    if(mem.boardGaps===undefined) mem.boardGaps=false;
+    if(mem.autoX===undefined) mem.autoX=false;
     if(mem.bigText===undefined) mem.bigText=false;
     if(mem.reduceMotion===undefined) mem.reduceMotion=false;
     if(mem.skyDir===undefined) mem.skyDir=1;
@@ -3619,6 +3598,7 @@ function beginPuzzle(p,mode,label,opts){
   state.hintCtx=Hint.makeCtx(p.N,p.regionOf);
   lastTap={cell:null,time:0};
   closeHint(); closeTutorial();
+  document.getElementById('screen-game').classList.toggle('lesson',mode==='lesson');
 
   const saved=loadRun();
   if(saved && !opts.fresh){
@@ -3637,8 +3617,31 @@ function beginPuzzle(p,mode,label,opts){
   if(state.failed){ setTimeout(()=>showResult(true),200); return; }
   if(opts.tutorial) startTutorial(opts.tutorial);
 }
+/* First Light: the hands-on tutorial. A 4x4 board built so every step is forced:
+   the first colour is a single square, each star's X's leave the next colour with
+   one open square, and the last two stars come from one more row and one more
+   colour. It is impossible to fail and teaches one idea per step, by doing it. */
+const FIRST_LIGHT={N:4,regionOf:[2,0,1,1,2,2,1,1,2,2,3,3,2,2,3,3],solutionCells:[1,7,14,8],tech:1};
+function startFirstLight(){
+  beginPuzzle(FIRST_LIGHT,'lesson','FIRST LIGHT',{fresh:true,tutorial:'first'}); }
+function finishFirstLight(skipped){
+  const p=Store.get(); p.seen.firstLight=true; Store.save();
+  closeTutorial();
+  if(skipped){ startVoyage(); return; }
+  playFinale(()=>{
+    document.getElementById('intro-title').textContent='YOU\u2019VE GOT IT';
+    document.getElementById('intro-body').innerHTML=[
+      'One star in every <em>colour</em>, <em>row</em> and <em>column</em>.',
+      'Stars never <em>touch</em>.',
+      'After each star, <em>X</em> out what it rules out. The next star gets easier.'
+    ].map(t=>`<p>${t}</p>`).join('');
+    document.getElementById('intro-go').textContent='START THE VOYAGE';
+    introAfter=()=>{ document.getElementById('intro-go').textContent='GOT IT'; startVoyage(); };
+    openModal('modal-intro');
+  }); }
 function startVoyage(){ const p=Store.get(); state.voyageLevel=p.voyageLevel;
-  const tut = state.voyageLevel===1?'rules': state.voyageLevel===2?'controls':null;
+  if(state.voyageLevel===1 && !(p.seen&&p.seen.firstLight)){ startFirstLight(); return; }
+  const tut = state.voyageLevel===1?'solo': state.voyageLevel===2?'controls':null;
   withLoader('CHARTING THE SKY',()=>beginPuzzle(getVoyagePuzzle(state.voyageLevel),'voyage','VOYAGE '+state.voyageLevel,{tutorial:tut}),['v',state.voyageLevel]); }
 function startSingularity(){
   const p=Store.get();
@@ -3687,6 +3690,13 @@ function paintStatic(){ const N=state.N;
     edge(c,'Top',r>0?i-N:-1,i); edge(c,'Left',col>0?i-1:-1,i);
     edge(c,'Right',col<N-1?i+1:-1,i); edge(c,'Bottom',r<N-1?i+N:-1,i); } }
 function edge(cell,side,nb,self){ const w='border'+side+'Width', col='border'+side+'Color';
+  if(Store.get().boardGaps){
+    // Gap mode: no grid lines, just space. A hair between squares of the same
+    // colour and a clear channel between colours, so regions read as islands.
+    cell.style[w]='0px';
+    cell.style['margin'+side]= nb===-1 ? '0px' : (state.regionOf[nb]!==state.regionOf[self] ? '2.5px' : '1px');
+    return; }
+  cell.style['margin'+side]='0px';
   if(nb===-1){ cell.style[w]='0px'; return; }
   if(state.regionOf[nb]!==state.regionOf[self]){ cell.style[w]='2.5px'; cell.style[col]=`var(--r${state.regionOf[self]}-line)`; }
   else { cell.style[w]='.5px'; cell.style[col]='var(--border)'; } }
@@ -3799,7 +3809,13 @@ function doubleTap(i){ if(!(i>=0&&i<state.N*state.N))return;
     pushUndo({index:i,prev:cur,next:CELL_STAR,heartCost:false});
     renderCell(i,'star'); celebrate(i); sfxStar(); haptic('light');
     if(state.hintCtx) Hint.ctxPlace(state.hintCtx,i);
+    autoMarkAround(i);
     tutorialProgress(); saveRun(); checkWin();
+  } else if(state.mode==='lesson'){
+    const c=boardEl.children[i]; c.classList.remove('shake','wrong-flash'); void c.offsetWidth;
+    c.classList.add('shake','wrong-flash'); setTimeout(()=>c.classList.remove('shake','wrong-flash'),470);
+    sfxWrong(); haptic('error'); tutorialProgress();
+    toast('Not here. A star on this square would break a rule.');
   } else {
     state.hearts--; state.mistakes++; state.cellState[i]=CELL_MARKED;
     pushUndo({index:i,prev:cur,next:CELL_MARKED,heartCost:true});
@@ -3807,6 +3823,20 @@ function doubleTap(i){ if(!(i>=0&&i<state.N*state.N))return;
     const c=boardEl.children[i]; c.classList.remove('shake','wrong-flash'); void c.offsetWidth;
     c.classList.add('shake','wrong-flash'); setTimeout(()=>c.classList.remove('shake','wrong-flash'),470);
     sfxWrong(); haptic('error'); saveRun(); state.lastWrong=i; if(state.hearts<=0) lose(); } }
+/* Auto X (setting): a star rules out its row, column, colour and the eight squares
+   around it. Mark the empty ones, as one undoable stroke. Counts as using marks. */
+function autoMarkAround(i){
+  if(state.mode==='lesson'||state.noMarks||!Store.get().autoX) return;
+  const N=state.N, r0=Math.floor(i/N), c0=i%N, g=state.regionOf[i], sid=++strokeCounter, out=[];
+  for(let k=0;k<N*N;k++){ if(k===i||state.cellState[k]!==CELL_EMPTY) continue;
+    const r=Math.floor(k/N), c=k%N;
+    if(r===r0||c===c0||state.regionOf[k]===g||(Math.abs(r-r0)<=1&&Math.abs(c-c0)<=1)) out.push(k); }
+  if(!out.length) return;
+  state.marksUsed=true;
+  out.forEach((k,n)=>{ state.cellState[k]=CELL_MARKED;
+    pushUndo({index:k,prev:CELL_EMPTY,next:CELL_MARKED,heartCost:false,strokeId:sid});
+    setTimeout(()=>{ if(state.cellState[k]===CELL_MARKED) renderCell(k,'mark'); },120+n*22); });
+}
 function handleTap(i){ const now=Date.now();
   if(lastTap.cell===i&&now-lastTap.time<DOUBLE_TAP_MS){ lastTap={cell:null,time:0}; doubleTap(i); }
   else { lastTap={cell:i,time:now}; singleTap(i); } }
@@ -4193,32 +4223,26 @@ function tutorialScript(kind){
       const ir=Math.floor(i/N), ic=i%N;
       if(ir===rr||ic===cc||state.regionOf[i]===g||(Math.abs(ir-rr)<=1&&Math.abs(ic-cc)<=1)) ruledOut.push(i); } }
 
-  if(kind==='rules') return {kicker:'HOW IT WORKS',steps:[
-    {text:'Welcome. The board is split into <em>colours</em>. You place stars on the squares.',region:regionCells},
-    {text:'Every colour gets exactly <em>one star</em>. This colour needs one.',region:regionCells},
-    {text:'Every <em>row</em> gets one star too.',region:rowCells},
-    {text:'And every <em>column</em> gets one.',region:colCells},
-    {text:'Two stars can never <em>touch</em>. Not side by side, not even corner to corner.',focus:[firstStar],kill:around},
-    {text:'When you know a star <em>cannot</em> go somewhere, put an X there. <em>Drag</em> across a few squares to try it.',
-     await:{type:'mark',count:2}},
-    {text:'Nice. X marks are just your notes. They cost nothing and they are how you solve the harder boards.'},
-    {text:'To place a star, <em>double tap</em>. Try it on the glowing square.',focus:[firstStar],await:{type:'star',cell:firstStar}},
-    {text:'Now the useful part. That star rules out every red square: its row, its column, its colour, and everything it touches.',
-     focus:[firstStar],kill:ruledOut},
-    {text:'<em>Drag across the red squares</em> to mark them. Doing this after every star is how the board opens up.',
-     focus:[firstStar],kill:ruledOut,await:{type:'mark',count:4}},
-    {text:'That is the whole loop: place a star, mark what it rules out, and the next star gets easier to find.'}
+  if(kind==='first') return {kicker:'FIRST LIGHT',lesson:true,steps:[
+    {text:'Every colour hides exactly <em>one star</em>.<br>This colour is just one square.',region:[1],focus:[1]},
+    {text:'<em>Double-tap</em> it to place the star.',focus:[1],await:{type:'star',cell:1}},
+    {text:'One star per <em>row</em>, so the rest of this row gets an <em>X</em>. X means "no star here".',region:[0,1,2,3],auto:[0,2,3]},
+    {text:'One star per <em>column</em>, too.',region:[1,5,9,13],auto:[5,9,13]},
+    {text:'And stars never <em>touch</em>, not even at the corners.',region:[0,1,2,4,5,6],auto:[4,6]},
+    {text:'Look: this colour has <em>one square left</em>. Double-tap it.',region:[2,3,6,7],focus:[7],await:{type:'star',cell:7}},
+    {text:'Your turn to cross out. <em>Tap</em> each square with a red dot.',focus:[7],kill:[10,11,15],await:{type:'mark',count:3}},
+    {text:'Two stars left. Find a colour with <em>one open square</em>.',await:{type:'solve'}}
   ]};
 
-  if(kind==='controls'){ const sweep=[]; for(let c=0;c<Math.min(3,N);c++) sweep.push(c);
-    return {kicker:'THE BUTTONS',steps:[
-    {text:'You already know how to mark and place. Now here are the buttons, down at the bottom.'},
-    {text:'<em>UNDO</em> steps back one action. A whole drag counts as one.',ui:'btn-undo'},
-    {text:'<em>RESET</em> wipes the board and starts the puzzle over.',ui:'btn-restart'},
-    {text:'<em>HINTS</em> costs stardust but you keep your reward. It can point you somewhere, mark a square, or place a star.',ui:'btn-hints'},
-    {text:'<em>EXPLAIN</em> walks you through the thinking, free. But it gives up the stardust for this puzzle.',ui:'btn-explain'},
-    {text:'That is it. Go and solve this one.'}
-  ]}; }
+  if(kind==='solo') return {kicker:'VOYAGE 1',steps:[
+    {text:'Same rules, bigger sky. After every star, <em>X</em> out its row, column, colour and neighbours.'}
+  ]};
+
+  if(kind==='controls') return {kicker:'HANDY BUTTONS',steps:[
+    {text:'Slipped? <em>UNDO</em> takes back your last move.',ui:'btn-undo'},
+    {text:'Stuck? <em>HINTS</em> shows you where to look, for a little stardust.',ui:'btn-hints'},
+    {text:'<em>EXPLAIN</em> talks you through the next move, free. This board then earns no stardust.',ui:'btn-explain'}
+  ]};
 
   const t=parseInt(kind.replace('train',''),10);
   return {kicker:'TRAINING \u00b7 '+TECHNIQUE_NAMES[t].toUpperCase(),steps:[
@@ -4245,15 +4269,54 @@ function showTutStep(){ const t=state.tut; if(!t)return;
   const awaitEl=document.getElementById('tut-await'), nextBtn=document.getElementById('tut-next'),
         backBtn=document.getElementById('tut-back');
   backBtn.disabled=(state.tutStep===0);
+  backBtn.style.display = t.lesson ? 'none' : '';
+  document.getElementById('tut-skip').style.display = t.lesson ? '' : 'none';
+  clearTimeout(state.tutIdle);
   if(st.await){ awaitEl.style.display='block';
-    awaitEl.textContent = st.await.type==='star' ? 'DOUBLE TAP THE GLOWING SQUARE' : 'DRAG ACROSS A FEW SQUARES';
-    nextBtn.style.display='none'; state.tutMarkStart=state.cellState.filter(c=>c===CELL_MARKED).length; }
+    awaitEl.textContent = st.await.type==='star' ? 'DOUBLE-TAP THE GLOWING SQUARE'
+      : st.await.type==='solve' ? 'PLACE THE LAST TWO STARS'
+      : st.kill ? 'TAP THE SQUARES WITH RED DOTS' : 'DRAG ACROSS A FEW SQUARES';
+    nextBtn.style.display='none'; state.tutMarkStart=state.cellState.filter(c=>c===CELL_MARKED).length;
+    if(st.await.type==='solve') tutIdleNudge(); }
   else { awaitEl.style.display='none'; nextBtn.style.display='';
-    nextBtn.textContent=state.tutStep>=t.steps.length-1?'GOT IT':'NEXT'; } }
+    nextBtn.textContent=state.tutStep>=t.steps.length-1?(t.lesson?'NEXT':'GOT IT'):'NEXT'; }
+  if(st.auto&&st.auto.length){
+    // The rule is shown, not just told: the X's it creates drop in one by one.
+    nextBtn.disabled=true;
+    st.auto.forEach((i,k)=>setTimeout(()=>{
+      if(state.tut!==t) return;
+      if(state.cellState[i]===CELL_EMPTY){ state.cellState[i]=CELL_MARKED; renderCell(i,'mark'); sfxMark(); }
+      if(k===st.auto.length-1) nextBtn.disabled=false;
+    },380+k*170)); }
+  else nextBtn.disabled=false; }
+/* While the player solves the end of the lesson on their own, a quiet nudge after
+   a pause: light up the colour that has only one open square. */
+function tutIdleNudge(){
+  clearTimeout(state.tutIdle);
+  state.tutIdle=setTimeout(()=>{
+    const t=state.tut; if(!t||!t.lesson||state.solved) return;
+    for(const s of state.solutionCells){
+      if(state.cellState[s]===CELL_STAR) continue;
+      const g=state.regionOf[s], open=[];
+      for(let i=0;i<state.N*state.N;i++) if(state.regionOf[i]===g&&state.cellState[i]===CELL_EMPTY) open.push(i);
+      if(open.length===1){ applyHighlights({region:state.regionOf.map((r,i)=>r===g?i:-1).filter(i=>i>=0)});
+        document.getElementById('tut-text').innerHTML='This colour has <em>one open square</em>. That is where its star goes.'; return; }
+    }
+    // no colour is down to one square yet: show what a placed star rules out
+    const N=state.N;
+    for(let st=0;st<N*N;st++){ if(state.cellState[st]!==CELL_STAR) continue;
+      const r0=Math.floor(st/N), c0=st%N, g=state.regionOf[st], out=[];
+      for(let i=0;i<N*N;i++){ if(i===st||state.cellState[i]!==CELL_EMPTY) continue;
+        const r=Math.floor(i/N), c=i%N;
+        if(r===r0||c===c0||state.regionOf[i]===g||(Math.abs(r-r0)<=1&&Math.abs(c-c0)<=1)) out.push(i); }
+      if(out.length){ applyHighlights({focus:[st],kill:out});
+        document.getElementById('tut-text').innerHTML='This star rules out the squares with red dots. <em>X</em> them, then look again.'; return; } }
+  },9000); }
 // Slide the sheet between the bottom and the top rather than snapping,
 // so it is obvious it moved out of the way instead of just reappearing.
 function movePanel(panel,toTop){
   if(!panel) return;
+  panel.style.transform='none'; return;   // cards live at the top; the board sits low
   const h=panel.offsetHeight||180;
   const vh=window.innerHeight||800;
   panel.style.transform = toTop ? `translateY(${-(vh-h)}px)` : 'translateY(0)';
@@ -4266,6 +4329,7 @@ function tutAllows(i){
   const t=state.tut; if(!t) return true;
   const st=t.steps[state.tutStep]; if(!st) return true;
   if(!st.await) return false;
+  if(st.await.type==='solve') return true;
   if(st.await.type==='star') return i===st.await.cell;
   if(st.await.type==='mark'){
     if(st.kill && st.kill.length) return st.kill.indexOf(i)>=0;
@@ -4279,11 +4343,13 @@ function tutNudge(){
   const t=state.tut, st=t&&t.steps[state.tutStep];
   if(!st) return;
   if(!st.await) toast('Read this step, then press NEXT.');
-  else if(st.await.type==='star') toast('Double tap the glowing square.');
-  else toast('Mark the highlighted squares.');
+  else if(st.await.type==='star') toast('Double-tap the glowing square.');
+  else toast('Tap the squares with red dots.');
 }
 function tutorialProgress(){ const t=state.tut; if(!t)return;
   const st=t.steps[state.tutStep]; if(!st||!st.await)return;
+  if(st.await.type==='solve'){ clearHighlights();
+    document.getElementById('tut-text').innerHTML=st.text; tutIdleNudge(); return; }
   if(st.await.type==='star'&&state.cellState[st.await.cell]===CELL_STAR) advanceTutorial();
   else if(st.await.type==='mark'){
     const now=state.cellState.filter(c=>c===CELL_MARKED).length;
@@ -4291,7 +4357,7 @@ function tutorialProgress(){ const t=state.tut; if(!t)return;
 function advanceTutorial(){ const t=state.tut; if(!t)return;
   if(state.tutStep>=t.steps.length-1){ closeTutorial(); return; }
   state.tutStep++; showTutStep(); tone(560,.05,.018,'triangle'); }
-function closeTutorial(){ const p=document.getElementById('tut-panel');
+function closeTutorial(){ clearTimeout(state.tutIdle); const p=document.getElementById('tut-panel');
   if(p){ p.classList.remove('active'); p.style.transform='translateY(0)'; }
   document.querySelectorAll('.spotlight').forEach(e=>e.classList.remove('spotlight'));
   clearHighlights(); state.tut=null; state.tutStep=0; }
@@ -4427,6 +4493,7 @@ function awardDust(){ if(state.assisted||state.mode==='training'||state.replay) 
 function checkWin(){ if(state.review)return; let n=0; for(const s of state.cellState) if(s===CELL_STAR)n++;
   if(n!==state.N)return;
   state.solved=true; stopTimer(); sfxWin(); haptic('success'); closeHint(); closeTutorial(); syncButtons();
+  if(state.mode==='lesson'){ finishFirstLight(false); return; }
   const p=Store.get();
   if(state.mode!=='training'&&!state.replay){
     p.stars.push({tech:state.tech,N:state.N,mode:state.mode,assisted:!!state.assisted,
@@ -5190,9 +5257,8 @@ function runSplash(){
     setTimeout(()=>{ sp.style.display='none'; maybeCoach(); },760); },1750);
 }
 const COACH_STEPS=[
-  'This ring is your menu. Every mode sits on it, and it carries on past both edges.',
-  '<em>Swipe</em> the ring left or right to bring a mode to the top, or just <em>tap</em> one.',
-  'The mode at the top is the one you will play. Press the big button to start.'
+  '<em>Swipe</em> the ring to pick a mode, or tap one.',
+  'Then press the big button to play.'
 ];
 let coachStep=0;
 function maybeCoach(){
@@ -5245,7 +5311,7 @@ function init(){
     const hp=BANK.training[1];
     document.getElementById('howto-pic').innerHTML=miniBoardSVG(hp,{stars:hp.solutionCells});
     document.getElementById('btn-howto').classList.remove('beckon'); openModal('modal-howto'); });
-  $('howto-start').addEventListener('click',()=>{ closeModal('modal-howto'); startVoyage(); });
+  $('howto-start').addEventListener('click',()=>{ closeModal('modal-howto'); startFirstLight(); });
   $('btn-undo').addEventListener('click',doUndo);
   $('btn-restart').addEventListener('click',()=>{ if(state.failed||state.solved)return;
     state.cellState=new Array(state.N*state.N).fill(CELL_EMPTY); state.undoStack=[];
@@ -5260,6 +5326,7 @@ function init(){
   $('hint-skip').addEventListener('click',skipWalkthrough);
   $('tut-next').addEventListener('click',advanceTutorial);
   $('tut-back').addEventListener('click',tutorialBack);
+  $('tut-skip').addEventListener('click',()=>finishFirstLight(true));
   $('hint-back').addEventListener('click',hintBack);
   $('les-next').addEventListener('click',lessonNext);
   $('les-back').addEventListener('click',lessonBack);
@@ -5299,6 +5366,9 @@ function init(){
     $('sw-sound').classList.toggle('on',state.soundOn);
     $('sw-cb').classList.toggle('on',!!p.colourblind);
     $('sw-letters').classList.toggle('on',!!p.regionLetters);
+    $('sw-gaps').classList.toggle('on',!!p.boardGaps);
+    $('sw-autox').classList.toggle('on',!!p.autoX);
+    document.documentElement.setAttribute('data-gaps',p.boardGaps?'1':'0');
     $('sw-bigtext').classList.toggle('on',!!p.bigText);
     $('sw-haptic').classList.toggle('on',p.haptics!==false);
     $('sw-motion').classList.toggle('on',!!p.reduceMotion);
@@ -5310,6 +5380,9 @@ function init(){
   toggle('sw-cb',p=>{ p.colourblind=!p.colourblind; if(boardEl&&state.regionOf)paintStatic(); });
   toggle('sw-letters',p=>{ p.regionLetters=!p.regionLetters;
     if(boardEl&&state.regionOf){ buildBoard(); paintStatic(); for(let i=0;i<state.N*state.N;i++)renderCell(i); } });
+  toggle('sw-gaps',p=>{ p.boardGaps=!p.boardGaps; document.documentElement.setAttribute('data-gaps',p.boardGaps?'1':'0');
+    if(boardEl&&state.regionOf) paintStatic(); });
+  toggle('sw-autox',p=>{ p.autoX=!p.autoX; });
   toggle('sw-bigtext',p=>{ p.bigText=!p.bigText; });
   toggle('sw-haptic',p=>{ p.haptics=(p.haptics===false); if(p.haptics) haptic('medium'); });
   toggle('sw-motion',p=>{ p.reduceMotion=!p.reduceMotion; });
@@ -5363,7 +5436,7 @@ window.__STARDOKU__={ SD, Hint, BANK, Store, state, beginPuzzle, getVoyagePuzzle
   handleTap, singleTap, doubleTap, paintCell, pointer, doUndo, checkWin, renderCell, lose, showTutStep, movePanel,
   openHintMenu, useHint, requestExplain, runExplain, advanceHint, closeHint, pendingMarks,
   nextUnfoundDeduction, startTutorial, advanceTutorial, tutorialScript, closeTutorial,
-  tutAllows, tutNudge, skipWalkthrough, customDust, comboOK,
+  tutAllows, tutNudge, skipWalkthrough, startFirstLight, finishFirstLight, FIRST_LIGHT, customDust, comboOK,
   saveRun, loadRun, clearRun, runKey, renderCalendar, openCalendar, refreshMenu, dust, COST,
   constellationPoints, constellationEdges, fitBox, stripPoints, parSeconds, estPercentile,
   MapView, buildNodes, renderStarMap, visibleRect, scheduleMapRedraw, exoticSVG, selectNode, closeStarDetail, zoomMap, fitMap, exoticPos,

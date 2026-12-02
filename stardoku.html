@@ -3614,7 +3614,8 @@ function beginPuzzle(p,mode,label,opts){
   buildBoard(); paintStatic();
   for(let i=0;i<p.N*p.N;i++) renderCell(i);
   startTimer(); showScreen('game');
-  if(state.failed){ setTimeout(()=>showResult(true),200); return; }
+  if(state.failed){ if(state.mode==='singularity'){ state.lostElapsed=state.elapsedBase; state.offerRevive=canReviveNow(); if(!state.offerRevive) endSingularityRun(); }
+    setTimeout(()=>showResult(true),200); return; }
   if(opts.tutorial) startTutorial(opts.tutorial);
 }
 /* First Light: the hands-on tutorial. A 4x4 board built so every step is forced:
@@ -4544,13 +4545,23 @@ function lose(){ state.failed=true; stopTimer(); sfxFail(); closeHint(); closeTu
   // The run is only wiped once a revive has been declined or is unavailable.
   // Players who bought "remove ads" revive without an ad, rather than losing
   // the feature they would otherwise have had for free.
-  const canRevive = (state.mode==='singularity') && ADS.reviveSingularity && !state.revivedThisRound
-                    && (Store.get().noAds || adReady('rewarded'));
-  if(state.mode==='singularity'&&!canRevive){ const pr=Store.get(); pr.singularityRound=1; clearRun(); Store.save(); }
+  state.lostElapsed=elapsed();
+  const canRevive=canReviveNow();
+  if(state.mode==='singularity'&&!canRevive) endSingularityRun();
   state.offerRevive=canRevive;
   if(state.noMarks) playCollapse(state.lastWrong,()=>showResult(true));
   else setTimeout(()=>showResult(true),480); }
 
+function canReviveNow(){
+  return (state.mode==='singularity') && ADS.reviveSingularity && !state.revivedThisRound
+         && (Store.get().noAds || adReady('rewarded')); }
+/* Declining (or being unable to take) a revive ends the run for good: back to
+   round 1 and no saved board. Without this, TRY AGAIN reopened the saved lost
+   board, which showed the loss again, and the mode was stuck. */
+function endSingularityRun(){
+  clearRun();
+  const pr=Store.get(); pr.singularityRound=1; Store.save();
+  state.offerRevive=false; }
 /* A revived run continues, but it is permanently marked. It can no longer earn
    The Singularity, and it is never sent to the leaderboard. Otherwise the
    rarest title in the game would be buyable with attention, and every honest
@@ -4561,16 +4572,19 @@ async function reviveRun(){
   if(!ok){
     // Not the player's fault: no fill, or they closed the ad early. Take the
     // revive off the table and leave the normal end-of-run choices in place.
-    toast('No reward this time. The run ends here.');
-    const pr=Store.get(); pr.singularityRound=1; clearRun(); Store.save();
-    state.offerRevive=false; showResult(true); return; }
+    toast('The ad did not finish, so there is no revive this time.');
+    endSingularityRun(); showResult(true); return; }
   const p=Store.get();
   p.singularityRevived=true; Store.save();
-  state.revivedThisRound=true;
+  state.revivedThisRound=true; state.offerRevive=false;
   closeModal('modal-result');
+  // Pick up exactly where the run fell: same board, same stars, one heart back.
+  state.failed=false; state.solved=false; state.hearts=1;
+  if(state.lostElapsed!=null) state.elapsedBase=state.lostElapsed;
+  showScreen('game');
+  renderHearts(); for(let i=0;i<state.N*state.N;i++) renderCell(i);
+  syncButtons(); startTimer(); saveRun();
   toast('Revived. This run no longer counts towards The Singularity.');
-  withLoader('REBUILDING',()=>beginPuzzle(getSingularityPuzzle(state.singularityRound),
-    'singularity','SINGULARITY \u00b7 ROUND '+state.singularityRound,{fresh:true}),['s',state.singularityRound]);
 }
 
 function showResult(failed){
@@ -4639,7 +4653,8 @@ function showResult(failed){
   }
   card.innerHTML=html;
   const bind=(id,fn)=>{ const el=document.getElementById(id); if(el)el.addEventListener('click',fn); };
-  bind('r-home',()=>afterResult(()=>{ stopTimer(); refreshMenu(); showScreen('home'); }));
+  const lostSing=()=>{ if(failed&&state.mode==='singularity') endSingularityRun(); };
+  bind('r-home',()=>afterResult(()=>{ lostSing(); stopTimer(); refreshMenu(); showScreen('home'); }));
   bind('r-cal',()=>afterResult(()=>{ refreshMenu(); showScreen('home'); openCalendar(); }));
   bind('r-explain',()=>{ closeModal('modal-result');
     state.review=true; state.failed=false; state.solved=false;
@@ -4656,7 +4671,7 @@ function showResult(failed){
     runExplain(); });
   bind('r-revive',reviveRun);
   bind('r-again',()=>afterResult(()=>{
-    if(state.mode==='singularity'){ startSingularity(); return; }
+    if(state.mode==='singularity'){ lostSing(); startSingularity(); return; }
     if(state.mode==='voyage'){ clearRun();
       withLoader('CHARTING THE SKY',()=>beginPuzzle(getVoyagePuzzle(state.voyageLevel),'voyage','VOYAGE '+state.voyageLevel,{fresh:true}),['v',state.voyageLevel]); return; }
     if(state.mode==='training'){ startTraining(state.trainTech); return; }

@@ -414,6 +414,8 @@ html[data-gaps="1"] #board .cell.hl-focus::after { border-radius:5px; }
   #screen-home > #home-sky { position:absolute; left:0; top:0; width:100%; height:100%; z-index:0; }
   .home-bar { display:flex; align-items:center; justify-content:space-between; padding:14px 16px 2px; min-height:44px; }
   .home-brand { flex:1; text-align:center; }
+  #btn-leaders { position:absolute; right:52px; }
+  .home-bar { position:relative; }
   .home-brand .wordmark { font-size:21px; letter-spacing:3.5px; }
   #screen-home { padding:0; align-items:stretch; overflow:hidden; position:relative; }
   .hero { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:4px 24px 0; }
@@ -748,6 +750,7 @@ html[data-gaps="1"] #board .cell.hl-focus::after { border-radius:5px; }
       <button class="icon-btn" id="btn-howto" aria-label="How to play"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 114.2 2.1c-.9.7-1.8 1.2-1.8 2.4"/><circle cx="12" cy="17.2" r=".9" fill="currentColor"/></svg></button>
       <div class="home-brand"><span class="wordmark display-face">STARDOKU</span>
         <button class="noads-chip" id="btn-noads-home" style="display:none">REMOVE ADS</button></div>
+      <button class="icon-btn" id="btn-leaders" aria-label="Leaderboards" style="display:none"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v5a5 5 0 01-10 0V4z"/><path d="M17 6h3v1.5A3.5 3.5 0 0116.6 11"/><path d="M7 6H4v1.5A3.5 3.5 0 007.4 11"/></svg></button>
       <button class="icon-btn" id="btn-settings" aria-label="Settings"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.34 1.87l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.7 1.7 0 00-1.87-.34 1.7 1.7 0 00-1 1.55V21a2 2 0 01-4 0v-.09A1.7 1.7 0 009 19.4a1.7 1.7 0 00-1.87.34l-.06.06a2 2 0 11-2.83-2.83l.06-.06A1.7 1.7 0 004.6 15a1.7 1.7 0 00-1.55-1H3a2 2 0 010-4h.09A1.7 1.7 0 004.6 9a1.7 1.7 0 00-.34-1.87l-.06-.06a2 2 0 112.83-2.83l.06.06A1.7 1.7 0 009 4.6a1.7 1.7 0 001-1.55V3a2 2 0 014 0v.09a1.7 1.7 0 001 1.55 1.7 1.7 0 001.87-.34l.06-.06a2 2 0 112.83 2.83l-.06.06A1.7 1.7 0 0019.4 9a1.7 1.7 0 001.55 1H21a2 2 0 010 4h-.09a1.7 1.7 0 00-1.55 1z"/></svg></button>
     </div>
     <svg id="home-sky" preserveAspectRatio="none"></svg>
@@ -1095,6 +1098,9 @@ html[data-gaps="1"] #board .cell.hl-focus::after { border-radius:5px; }
       var m = document.getElementById('modal-settings');
       if(m && m.classList.contains('active') && typeof renderSettings === 'function') renderSettings();
     }catch(e){}
+    /* Let the game react to Game Center sign-in and to iCloud changes made on
+       another device. */
+    try{ if(typeof window.__sdOnState === 'function') window.__sdOnState(patch); }catch(e){}
   };
   window.SDBridge = {
     isNative: true,
@@ -1113,16 +1119,28 @@ html[data-gaps="1"] #board .cell.hl-focus::after { border-radius:5px; }
       buy: function(){ return call('buy', null, 300000).then(function(v){ return !!v; }); },
       restore: function(){ return call('restore', null, 60000).then(function(v){ return !!v; }); }
     },
-    /* Native backup of the save, on this device only (NOT iCloud). It guards
-       against the web view's storage being cleared by iOS. */
+    /* The save, kept natively. From 1.13.3 the app stores it in iCloud
+       key-value storage (cloudKind:'icloud'), so it follows the player's Apple
+       Account to every device; older shells kept it on this device only. */
     cloud: {
-      kind: 'device',
+      get kind(){ return S.cloudKind || 'device'; },
       available: function(){ return true; },
       load: function(){ return call('cloudLoad', null, 8000).then(function(s){
         if(!s) return null; try{ return JSON.parse(s); }catch(e){ return null; } }); },
       save: function(obj){ try{ fire('cloudSave', JSON.stringify(obj)); }catch(e){} }
     },
-    leaderboard: { available: function(){ return false; }, submit: function(){}, show: function(){} },
+    /* Game Center. available() turns true once the native side reports the
+       local player signed in (__sdState({gcAuthed:true})). */
+    leaderboard: {
+      available: function(){ return !!S.gcAuthed; },
+      submit: function(id, score){
+        if(!S.gcAuthed) return Promise.resolve(false);
+        return call('gcSubmit', {id:id, score:Math.round(score)}, 10000).then(function(v){ return !!v; }); },
+      show: function(id){ fire('gcShow', id || null); },
+      /* {rank, total} for the local player on a leaderboard's current period */
+      standing: function(id){ return call('gcStanding', {id:id}, 10000).then(function(v){
+        return (v && typeof v === 'object' && v.total > 0 && v.rank > 0) ? v : null; }); }
+    },
     privacy: {
       optionsRequired: function(){ return !!S.privacyOptionsRequired; },
       showOptions: function(){ return call('privacyOptions', null, 120000); }
@@ -3235,7 +3253,7 @@ window.SDBridge = window.SDBridge || {
   iap:{ available:()=>false, price:()=>null,
         buy:()=>Promise.resolve(false), restore:()=>Promise.resolve(false) },
   cloud:{ available:()=>false, load:()=>Promise.resolve(null), save:()=>{} },
-  leaderboard:{ available:()=>false, submit:()=>{}, show:()=>{} },
+  leaderboard:{ available:()=>false, submit:()=>Promise.resolve(false), show:()=>{}, standing:()=>Promise.resolve(null) },
   haptic:()=>{}
 };
 let lastInterstitial=0, adInFlight=false;
@@ -3297,16 +3315,48 @@ function logAd(msg){
   const t=new Date(), hh=('0'+t.getHours()).slice(-2)+':'+('0'+t.getMinutes()).slice(-2)+':'+('0'+t.getSeconds()).slice(-2);
   const p=Store.get(); p.adLog=(p.adLog||[]).concat(hh+' '+msg).slice(-8); Store.save();
 }
+/* Game Center leaderboard IDs (App Store Connect must use exactly these).
+   sd.daily.time is a recurring leaderboard that resets at 00:00 UTC, so only a
+   Daily whose date matches today's UTC date is sent to it: everyone on that
+   board has played the same puzzle. Times with hints or a walkthrough are kept
+   off it. */
+const LB={ daily:'sd.daily.time', sing:'sd.singularity.best', stars:'sd.stars.total',
+           streak:'sd.daily.streak', flawless:'sd.flawless' };
+function utcDateKey(){ const d=new Date(); return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')+'-'+String(d.getUTCDate()).padStart(2,'0'); }
+function dailyRankable(){ return state.mode==='daily' && !state.replay && !state.assisted && !state.helped
+  && (state.dailyDate||todayStr())===utcDateKey(); }
+function lbOn(){ const B=window.SDBridge; return !!(B&&B.leaderboard&&B.leaderboard.available()); }
+/* Today's standing among real players, for the result card. Resolves to
+   {rank,total} or null (not signed in, offline, or no data). */
+async function dailyStanding(secs){
+  if(!lbOn()) return null;
+  const B=window.SDBridge;
+  try{ await B.leaderboard.submit(LB.daily, secs); }catch(e){}
+  try{ return await B.leaderboard.standing(LB.daily); }catch(e){ return null; } }
+function standingText(st){
+  if(st.total<2) return `You are the first to catch today’s star.`;
+  const faster=Math.round((st.total-st.rank)/(st.total-1)*100);
+  return `You placed <b>#${st.rank}</b> of <b>${st.total}</b> today: faster than <b>${faster}%</b> of players.`; }
+function refreshLeadersButton(){ const b=document.getElementById('btn-leaders'); if(b) b.style.display=lbOn()?'':'none'; }
 function submitScores(){
   const B=window.SDBridge;
   if(!B||!B.leaderboard.available()) return;
   const p=Store.get();
   // A revived Singularity run is never submitted: see reviveSingularity below.
-  if(!p.singularityRevived) B.leaderboard.submit('sd.singularity.best', p.singularityBest||0);
-  B.leaderboard.submit('sd.stars.total',  p.stars.length);
-  B.leaderboard.submit('sd.daily.streak', p.dailyStreak||0);
-  B.leaderboard.submit('sd.flawless',     p.stars.filter(s=>s.mist===0&&!s.assisted&&!s.helped).length);
+  if(!p.singularityRevived) B.leaderboard.submit(LB.sing, p.singularityBest||0);
+  B.leaderboard.submit(LB.stars,  p.stars.length);
+  B.leaderboard.submit(LB.streak, p.dailyStreak||0);
+  B.leaderboard.submit(LB.flawless, p.stars.filter(s=>s.mist===0&&!s.assisted&&!s.helped).length);
 }
+/* Native pushes: Game Center signed in, or the iCloud save changed elsewhere. */
+window.__sdOnState=function(patch){
+  if('gcAuthed' in patch){ refreshLeadersButton(); if(patch.gcAuthed) submitScores(); }
+  if(patch.cloudChanged){
+    cloudPull().then(pulled=>{ if(!pulled) return;
+      state.voyageLevel=Store.get().voyageLevel;
+      if(document.getElementById('screen-home').classList.contains('active')) refreshMenu();
+      renderProgressStrip(); }); }
+};
 
 
 /* ================= REMOVE ADS =================
@@ -3448,6 +3498,11 @@ function renderSettings(){
   const cloudRow=document.getElementById('row-cloud');
   if(B&&B.cloud.available()){
     cloudRow.style.display='';
+    const ic=B.cloud.kind==='icloud';
+    cloudRow.querySelector('.set-label').textContent=ic?'Sync with iCloud':'Back up progress';
+    cloudRow.querySelector('.set-sub').textContent=ic
+      ?'Keeps your sky the same on every iPhone and iPad signed in to your Apple Account.'
+      :'Keeps a second copy of your sky in the app\u2019s own storage on this device, in case iOS clears web data.';
     document.getElementById('sw-cloud').classList.toggle('on',p.cloudSync!==false);
   } else cloudRow.style.display='none';
 
@@ -4673,8 +4728,14 @@ function showResult(failed){
     else html+= state.assisted
       ? `<div class="par-line" style="color:var(--ink-faint)">Solved with help: <b style="color:var(--ink-faint)">no stardust</b> this time.</div>`
       : `<div class="par-line">${DUST_ICON} <b>+${state.lastDust}</b> stardust \u00b7 <b>${dust()}</b> total</div>`;
-    html+=`<div class="par-line" style="margin-top:8px">Par is <b>${fmt(par)}</b>: faster than about <b>${pct}%</b> of par attempts.</div>
+    const live=dailyRankable()&&lbOn();
+    if(live) html+=`<div class="par-line" style="margin-top:8px" id="r-live">Comparing with today’s players…</div>`;
+    else html+=`<div class="par-line" style="margin-top:8px">Par is <b>${fmt(par)}</b>: faster than about <b>${pct}%</b> of par attempts.</div>
            <div class="par-note">Estimated from board size and technique depth, not live player data.</div>`;
+    if(state.mode==='daily'&&lbOn()) html+=`<button class="text-btn" id="r-leaders" style="margin-top:4px">SEE TODAY’S LEADERBOARD</button>`;
+    if(live) dailyStanding(t).then(st=>{ const el=document.getElementById('r-live'); if(!el) return;
+      el.innerHTML = st ? standingText(st)
+        : `Par is <b>${fmt(par)}</b>: faster than about <b>${pct}%</b> of par attempts.`; });
     if(state.mode==='daily') html+=`<div class="par-line" style="margin-top:9px">Daily streak <b>${p.dailyStreak}</b>.</div>`;
     if(state.newAchievements&&state.newAchievements.length){
       html+=`<div class="divider"></div>`;
@@ -4716,6 +4777,7 @@ function showResult(failed){
     toast('Read-only. Stepping through the whole solution.');
     runExplain(); });
   bind('r-revive',reviveRun);
+  bind('r-leaders',()=>window.SDBridge.leaderboard.show(LB.daily));
   bind('r-again',()=>afterResult(()=>{
     if(state.mode==='singularity'){ lostSing(); startSingularity(); return; }
     if(state.mode==='voyage'){ clearRun();
@@ -5475,6 +5537,11 @@ function init(){
     PUZ_CACHE.clear();
     refreshMenu(); renderStarMap(); closeModal('modal-settings'); toast('Progress erased.'); });
   $('coach-next').addEventListener('click',coachNext);
+  $('btn-leaders').addEventListener('click',()=>window.SDBridge.leaderboard.show(null));
+  refreshLeadersButton();
+  // coming back to the app: pick up progress made on another device meanwhile
+  document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible')
+    cloudPull().then(pulled=>{ if(pulled&&document.getElementById('screen-home').classList.contains('active')){ state.voyageLevel=Store.get().voyageLevel; refreshMenu(); } }); });
   $('les-close').addEventListener('click',closeLesson);
   /* iOS rarely fires beforeunload: an app is backgrounded, then killed. Save
      on every way out, and flush the native backup without the usual delay. */

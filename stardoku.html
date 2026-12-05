@@ -130,7 +130,8 @@ body { margin:0; color:var(--ink); overscroll-behavior:none;
 /* Thumb reach: the board, its progress strip and the buttons sit together at the
    bottom of the screen; the free space collects above them, where the tutorial and
    hint cards appear instead of covering the board. */
-#screen-game > .progress-strip { margin-top:auto; }
+#screen-game > .g-space-top { flex:2 1 0; min-height:0; }
+#screen-game > .g-space-bot { flex:1 1 0; min-height:0; }
 #screen-game > .controls-row { margin-bottom:2px; }
 .topbar { display:flex; align-items:center; justify-content:space-between; }
 .tb-left,.tb-right { display:flex; align-items:center; gap:7px; }
@@ -147,7 +148,16 @@ body { margin:0; color:var(--ink); overscroll-behavior:none;
 .progress-strip { border:1px solid var(--border); background:var(--surface); backdrop-filter:blur(9px); border-radius:13px; padding:8px 12px; display:flex; align-items:center; gap:11px; }
 .ps-name { font-size:11px; letter-spacing:1.4px; color:var(--gold); font-weight:600; text-transform:uppercase; }
 .ps-count { font-size:10px; color:var(--ink-faint); margin-top:2px; letter-spacing:.5px; }
-.ps-svg { flex:1; height:34px; overflow:visible; }
+.ps-svg { display:none; }
+/* One star per colour: hollow until that colour's star is placed, then it fills. */
+.ps-stars { flex:1; min-width:0; display:flex; justify-content:flex-end; align-items:center; gap:4px; height:34px; }
+.ps-star { flex:0 1 22px; max-width:22px; min-width:0; aspect-ratio:1/1; color:var(--c); }
+.ps-star svg { width:100%; height:100%; display:block; overflow:visible; }
+.ps-star path { fill:transparent; stroke:currentColor; stroke-width:7; stroke-linejoin:round; opacity:.55; transition:fill .25s ease, opacity .25s ease; }
+.ps-star.on path { fill:currentColor; opacity:1; }
+.ps-star.on svg { filter:drop-shadow(0 0 4px var(--c)); }
+.ps-star.pop svg { animation:psPop .5s cubic-bezier(.34,1.56,.64,1) both; }
+@keyframes psPop { 0%{transform:scale(.4);} 60%{transform:scale(1.35);} 100%{transform:none;} }
 .board-wrap { display:flex; justify-content:center; }
 #board { display:grid; width:100%; max-width:400px; aspect-ratio:1/1; border-radius:15px; overflow:hidden; touch-action:none;
   box-shadow:0 10px 44px rgba(0,0,0,.45), 0 0 0 1px var(--border); animation:boardIn .5s cubic-bezier(.22,1,.36,1) both; }
@@ -199,6 +209,7 @@ html[data-gaps="1"] #board .cell.hl-focus::after { border-radius:5px; }
 .ctrl-btn:active { transform:scale(.88); }
 .ctrl-btn:disabled { opacity:.3; cursor:default; }
 .ctrl-btn .cost { font-size:8.5px; color:var(--gold); }
+.dust-row { text-align:center; margin:-4px 0 -2px; line-height:1; }
 .dust-chip { display:inline-flex; align-items:center; gap:5px; font-size:11px; color:var(--gold); font-variant-numeric:tabular-nums; }
 .dust-chip svg { width:11px; height:11px; }
 
@@ -761,19 +772,22 @@ html[data-gaps="1"] #board .cell.hl-focus::after { border-radius:5px; }
         <button class="icon-btn" id="btn-settings2" aria-label="Settings"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.34 1.87l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.7 1.7 0 00-1.87-.34 1.7 1.7 0 00-1 1.55V21a2 2 0 01-4 0v-.09A1.7 1.7 0 009 19.4a1.7 1.7 0 00-1.87.34l-.06.06a2 2 0 11-2.83-2.83l.06-.06A1.7 1.7 0 004.6 15a1.7 1.7 0 00-1.55-1H3a2 2 0 010-4h.09A1.7 1.7 0 004.6 9a1.7 1.7 0 00-.34-1.87l-.06-.06a2 2 0 112.83-2.83l.06.06A1.7 1.7 0 009 4.6a1.7 1.7 0 001-1.55V3a2 2 0 014 0v.09a1.7 1.7 0 001 1.55 1.7 1.7 0 001.87-.34l.06-.06a2 2 0 112.83 2.83l-.06.06A1.7 1.7 0 0019.4 9a1.7 1.7 0 001.55 1H21a2 2 0 010 4h-.09a1.7 1.7 0 00-1.55 1z"/></svg></button>
       </div>
     </div>
+    <div class="g-space-top" aria-hidden="true"></div>
     <div class="progress-strip">
       <div><div class="ps-name" id="ps-name">THE EMBER</div><div class="ps-count" id="ps-count">0 / 10</div></div>
       <svg class="ps-svg" id="ps-svg" viewBox="0 0 240 34" preserveAspectRatio="xMidYMid meet"></svg>
+      <div class="ps-stars" id="ps-stars" aria-label="Stars found"></div>
     </div>
     <div class="board-wrap"><div id="board"></div></div>
     <p class="hint"><b>Tap</b> for an X &nbsp;·&nbsp; <b>Double-tap</b> for a star</p>
+    <div class="dust-row"><span class="dust-chip" id="dust-game"></span></div>
     <div class="controls-row">
       <button class="ctrl-btn" id="btn-undo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 015 5v0a5 5 0 01-5 5h-1"/></svg>UNDO</button>
       <button class="ctrl-btn" id="btn-restart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 4v6h6"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>RESET</button>
       <button class="ctrl-btn" id="btn-hints"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4"/><circle cx="12" cy="8.2" r=".9" fill="currentColor"/></svg>HINTS</button>
       <button class="ctrl-btn" id="btn-explain"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 00-4 12.7V17h8v-2.3A7 7 0 0012 2z"/></svg>EXPLAIN</button>
     </div>
-    <div style="text-align:center"><span class="dust-chip" id="dust-game"></span></div>
+    <div class="g-space-bot" aria-hidden="true"></div>
   </div>
 
   <div id="screen-obs" class="screen">
@@ -3716,7 +3730,24 @@ function edge(cell,side,nb,self){ const w='border'+side+'Width', col='border'+si
   if(nb===-1){ cell.style[w]='0px'; return; }
   if(state.regionOf[nb]!==state.regionOf[self]){ cell.style[w]='2.5px'; cell.style[col]=`var(--r${state.regionOf[self]}-line)`; }
   else { cell.style[w]='.5px'; cell.style[col]='var(--border)'; } }
-function renderCell(i,anim){ const c=boardEl.children[i]; if(!c)return;
+const STAR_PATH='M50 6 L62 37 L95 38 L69 59 L78 92 L50 73 L22 92 L31 59 L5 38 L38 37 Z';
+let trackerQueued=false;
+function queueStarTracker(){ if(trackerQueued) return; trackerQueued=true;
+  Promise.resolve().then(()=>{ trackerQueued=false; renderStarTracker(); }); }
+function renderStarTracker(){ const el=document.getElementById('ps-stars'); if(!el||!state.regionOf) return;
+  const N=state.N, has=new Array(N).fill(false); let fresh=false;
+  for(let i=0;i<N*N;i++) if(state.cellState[i]===CELL_STAR) has[state.regionOf[i]]=true;
+  if(el.children.length!==N||el.dataset.key!==state.regionOf.join('')){
+    el.dataset.key=state.regionOf.join(''); el.innerHTML=''; fresh=true;
+    for(let g=0;g<N;g++){ const d=document.createElement('span'); d.className='ps-star';
+      d.style.setProperty('--c',`var(--r${g}-line)`);
+      d.innerHTML=`<svg viewBox="0 0 100 100"><path d="${STAR_PATH}"/></svg>`; el.appendChild(d); } }
+  for(let g=0;g<N;g++){ const d=el.children[g], was=d.classList.contains('on');
+    d.classList.toggle('on',has[g]);
+    if(has[g]&&!was&&!fresh){ d.classList.remove('pop'); void d.offsetWidth; d.classList.add('pop'); }
+    if(!has[g]) d.classList.remove('pop'); }
+  el.setAttribute('aria-label',`${has.filter(Boolean).length} of ${N} stars found`); }
+function renderCell(i,anim){ const c=boardEl.children[i]; if(!c)return; queueStarTracker();
   const keep=c.querySelector('.region-letter');
   const st=state.cellState[i], p=Store.get();
   const blackout=(p.markStyle==='blackout');

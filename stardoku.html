@@ -151,6 +151,20 @@ body { margin:0; color:var(--ink); overscroll-behavior:none;
 .ps-svg { display:none; }
 /* One star per colour: hollow until that colour's star is placed, then it fills. */
 .ps-stars { flex:1; min-width:0; display:flex; justify-content:flex-end; align-items:center; gap:4px; height:34px; }
+.race-bar { margin-top:6px; border:1px solid var(--border); background:var(--surface); border-radius:13px; padding:6px 12px; display:flex; flex-direction:column; gap:4px; }
+.rb-row { display:flex; align-items:center; gap:9px; font-size:11px; letter-spacing:.6px; color:var(--ink-soft,var(--ink)); }
+.rb-name { width:86px; flex:none; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.rb-track { flex:1; display:flex; gap:3px; }
+.rb-dot { flex:1; height:6px; border-radius:3px; background:var(--border); transition:background .25s; }
+.rb-dot.on { background:var(--gold); }
+.rb-row.gone { opacity:.45; }
+.rb-state { width:46px; flex:none; text-align:right; font-variant-numeric:tabular-nums; color:var(--ink-faint); }
+.race-players { margin:14px 0 6px; display:flex; flex-direction:column; gap:7px; text-align:left; }
+.race-player { display:flex; justify-content:space-between; align-items:center; border:1px solid var(--border); border-radius:11px; padding:9px 12px; font-size:13px; }
+.race-player.me { border-color:var(--gold); }
+.race-player span:last-child { font-size:11px; letter-spacing:.8px; color:var(--ink-faint); }
+.race-count { font-size:64px; line-height:1; margin:18px 0 10px; color:var(--gold); font-variant-numeric:tabular-nums; }
+.race-note { font-size:11.5px; color:var(--ink-faint); line-height:1.5; margin-top:8px; }
 .ps-star { flex:0 1 22px; max-width:22px; min-width:0; aspect-ratio:1/1; color:var(--c); }
 .ps-star svg { width:100%; height:100%; display:block; overflow:visible; }
 .ps-star path { fill:transparent; stroke:currentColor; stroke-width:7; stroke-linejoin:round; opacity:.55; transition:fill .25s ease, opacity .25s ease; }
@@ -781,6 +795,7 @@ html[data-gaps="1"] #board .cell.hl-focus::after { border-radius:5px; }
       <svg class="ps-svg" id="ps-svg" viewBox="0 0 240 34" preserveAspectRatio="xMidYMid meet"></svg>
       <div class="ps-stars" id="ps-stars" aria-label="Stars found"></div>
     </div>
+    <div class="race-bar" id="race-bar" style="display:none"></div>
     <div class="board-wrap"><div id="board"></div></div>
     <p class="hint"><b>Tap</b> for an X &nbsp;·&nbsp; <b>Double-tap</b> for a star</p>
     <div class="dust-row"><span class="dust-chip" id="dust-game"></span></div>
@@ -909,6 +924,12 @@ html[data-gaps="1"] #board .cell.hl-focus::after { border-radius:5px; }
   <div class="card-eyebrow" style="margin-bottom:4px">FREE FLIGHT</div>
   <div style="font-size:11.5px;color:var(--ink-faint);margin-bottom:12px;line-height:1.5">No streak, no pressure. Pick a size.</div>
   <div id="tier-list"></div>
+</div></div>
+
+<div class="backdrop" id="modal-race"><div class="card">
+  <button class="close-x" id="race-close" aria-label="Close"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+  <div class="card-eyebrow">RACE</div>
+  <div id="race-body"></div>
 </div></div>
 
 <div class="backdrop" id="modal-unlock"><div class="card">
@@ -1140,6 +1161,14 @@ html[data-gaps="1"] #board .cell.hl-focus::after { border-radius:5px; }
       /* {rank, total} for the local player on a leaderboard's current period */
       standing: function(id){ return call('gcStanding', {id:id}, 10000).then(function(v){
         return (v && typeof v === 'object' && v.total > 0 && v.rank > 0) ? v : null; }); }
+    },
+    /* Live races over Game Center (GKMatch). The native side reports what
+       happens through window.__sdMatch(event): start, data, left, cancel, error. */
+    match: {
+      available: function(){ return !!S.gcAuthed; },
+      find: function(opts){ fire('mpFind', opts || {min:2, max:4}); },
+      send: function(obj){ fire('mpSend', JSON.stringify(obj)); },
+      leave: function(){ fire('mpLeave', null); }
     },
     privacy: {
       optionsRequired: function(){ return !!S.privacyOptionsRequired; },
@@ -2885,7 +2914,7 @@ function unlockState(){
            tutorialDone:lv>2, fiveDone:lv>5 };
 }
 const LOCK_MSG={ free:'Finish the first two Voyage levels.', map:'Finish the first two Voyage levels.',
-  daily:'Reach Voyage level 6.', singularity:'Reach Voyage level 11.',
+  daily:'Reach Voyage level 6.', race:'Reach Voyage level 6.', singularity:'Reach Voyage level 11.',
   wardrobe:'Finish the first two Voyage levels.',
   obs:'Finish the first two Voyage levels.' };
 
@@ -3254,6 +3283,7 @@ window.SDBridge = window.SDBridge || {
         buy:()=>Promise.resolve(false), restore:()=>Promise.resolve(false) },
   cloud:{ available:()=>false, load:()=>Promise.resolve(null), save:()=>{} },
   leaderboard:{ available:()=>false, submit:()=>Promise.resolve(false), show:()=>{}, standing:()=>Promise.resolve(null) },
+  match:{ available:()=>false, find:()=>{}, send:()=>{}, leave:()=>{} },
   haptic:()=>{}
 };
 let lastInterstitial=0, adInFlight=false;
@@ -3582,7 +3612,9 @@ const PUZ_CACHE=new Map();
 const PUZ_SPEC={
   v:l=>[SD.hashInts(0x5747,l), SD.levelSpec(l)],
   s:r=>[SD.hashInts(0x9E37,r), SD.singularitySpec(r)],
-  d:k=>[SD.hashString('STARDOKU-DAILY-'+k), {N:9,budget:2600,minTech:4,maxTech:5,cap:24}]
+  d:k=>[SD.hashString('STARDOKU-DAILY-'+k), {N:9,budget:2600,minTech:4,maxTech:5,cap:24}],
+  // a race: 7x7 that needs pairs or chains, about two to four minutes
+  r:k=>[SD.hashString('STARDOKU-RACE-'+k), {N:7,budget:1000,minTech:2,maxTech:3,cap:14}]
 };
 function puzKey(kind,arg){ return kind+':'+arg; }
 function puzSync(kind,arg){
@@ -3683,6 +3715,7 @@ function beginPuzzle(p,mode,label,opts){
   lastTap={cell:null,time:0};
   closeHint(); closeTutorial();
   document.getElementById('screen-game').classList.toggle('lesson',mode==='lesson');
+  document.getElementById('race-bar').style.display=mode==='race'?'':'none';
 
   const saved=loadRun();
   if(saved && !opts.fresh){
@@ -3756,7 +3789,8 @@ const fmt=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(
 function updateTimer(){ document.getElementById('timer').textContent=fmt(elapsed()); }
 function renderHearts(lost){ const el=document.getElementById('hearts'); el.innerHTML='';
   for(let i=0;i<3;i++) el.innerHTML+=heartSVG(i<state.hearts);
-  if(lost!==undefined&&el.children[lost]) el.children[lost].classList.add('lost'); }
+  if(lost!==undefined&&el.children[lost]) el.children[lost].classList.add('lost');
+  if(state.mode==='race') Race.progress(); }
 
 /* ================= board ================= */
 function buildBoard(){ boardEl=document.getElementById('board');
@@ -3801,7 +3835,8 @@ function renderStarTracker(){ const el=document.getElementById('ps-stars'); if(!
     d.classList.toggle('on',has[g]);
     if(has[g]&&!was&&!fresh){ d.classList.remove('pop'); void d.offsetWidth; d.classList.add('pop'); }
     if(!has[g]) d.classList.remove('pop'); }
-  el.setAttribute('aria-label',`${has.filter(Boolean).length} of ${N} stars found`); }
+  el.setAttribute('aria-label',`${has.filter(Boolean).length} of ${N} stars found`);
+  if(state.mode==='race') Race.progress(); }
 function renderCell(i,anim){ const c=boardEl.children[i]; if(!c)return; queueStarTracker();
   const keep=c.querySelector('.region-letter');
   const st=state.cellState[i], p=Store.get();
@@ -4003,6 +4038,7 @@ function nextUnfoundDeduction(){
 /* ================= hint menu ================= */
 function hintsAllowed(){
   if(state.noMarks) return false;            // Singularity: no help at all
+  if(state.mode==='race') return false;      // races are unaided, for everyone
   return state.mode!=='daily'||state.failed||state.review; }
 function dust(){ return Store.get().stardust||0; }
 function syncButtons(){
@@ -4590,12 +4626,13 @@ function estPercentile(sec,par){ const ratio=sec/par;
 function awardDust(){ if(state.assisted||state.mode==='training'||state.replay) return 0;
   if(state.mode==='custom'||state.mode==='freesing'){ const g=state.custom?state.custom.dust:0;
     const p=Store.get(); p.stardust=(p.stardust||0)+g; Store.save(); return g; }
-  const gain=10+state.tech*6+(state.N-6)*4+(state.mistakes===0?12:0);
+  const gain=10+state.tech*6+(state.N-6)*4+(state.mistakes===0?12:0)+(state.mode==='race'?Race.bonus():0);
   const p=Store.get(); p.stardust=(p.stardust||0)+gain; Store.save(); return gain; }
 function checkWin(){ if(state.review)return; let n=0; for(const s of state.cellState) if(s===CELL_STAR)n++;
   if(n!==state.N)return;
   state.solved=true; stopTimer(); sfxWin(); haptic('success'); closeHint(); closeTutorial(); syncButtons();
   if(state.mode==='lesson'){ finishFirstLight(false); return; }
+  if(state.mode==='race') Race.finished(elapsed());
   const p=Store.get();
   if(state.mode!=='training'&&!state.replay){
     p.stars.push({tech:state.tech,N:state.N,mode:state.mode,assisted:!!state.assisted,
@@ -4637,6 +4674,7 @@ function checkWin(){ if(state.review)return; let n=0; for(const s of state.cellS
   else if(state.mode==='singularity') PuzWorker.prefetch('s',state.singularityRound+1);
   playFinale(()=>{ showResult(false); announceUnlocks(state.newAchievements); }); }
 function lose(){ state.failed=true; stopTimer(); sfxFail(); closeHint(); closeTutorial();
+  if(state.mode==='race') Race.out();
   // Log against the day being played, not the clock: a Daily started before
   // midnight and lost after it belongs to the day it was started.
   if(state.mode==='daily'&&!state.replay){ const p=Store.get(), dk=state.dailyDate||todayStr();
@@ -4689,6 +4727,7 @@ async function reviveRun(){
 }
 
 function showResult(failed){
+  if(state.mode==='race'){ Race.showResult(failed); return; }
   const p=Store.get(), t=elapsed(), card=document.getElementById('result-card');
   const stars=p.stars.length, inC=stars%STARS_PER_CONSTELLATION;
   const cName=CONSTELLATION_NAMES[Math.floor(stars/STARS_PER_CONSTELLATION)%CONSTELLATION_NAMES.length];
@@ -4804,6 +4843,232 @@ function showResult(failed){
   bind('r-custom',()=>afterResult(()=>{ refreshMenu(); showScreen('home'); openCustomBoard(); }));
   bind('r-learn',()=>afterResult(()=>{ refreshMenu(); showScreen('home'); openLessons(); }));
   document.getElementById('modal-result').classList.add('active'); }
+
+/* ================= races =================
+   Live races over Game Center. Everyone in a match gets the same board: one
+   player (the "host", simply the lowest player ID still connected) picks a
+   seed, every phone builds the board from it, and when all are ready the host
+   says go and each phone counts down 3-2-1 on its own. Progress, finishes and
+   outs are sent as small JSON messages. No server: Game Center relays it all.
+   Message kinds: seed {s,r,v} . ready {s} . go {s} . p {n,h} . fin {secs}
+   . out . again . bye                                                       */
+const RACE_VER=1;
+const Race=(function(){
+  let cur=null, pending=[], readyTimer=null, countTimer=null;
+  const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const B=()=>window.SDBridge;
+  function available(){ const b=B(); return !!(b&&b.match&&b.match.available()); }
+  function send(o){ try{ B().match.send(o); }catch(e){} }
+  function P(id){ return cur&&cur.players.find(x=>x.id===id); }
+  function others(){ return cur?cur.players.filter(x=>x.id!==cur.me):[]; }
+  function hostId(){ const ids=cur.players.filter(x=>!x.left).map(x=>x.id).sort(); return ids[0]; }
+  function isHost(){ return !!cur&&hostId()===cur.me; }
+  function body(html){ document.getElementById('race-body').innerHTML=html; }
+  function racing(){ return !!cur&&cur.phase==='race'&&state.mode==='race'; }
+
+  /* ---- lobby ---- */
+  function open(){ if(cur&&cur.phase!=='done'){ openModal('modal-race'); return; }
+    if(cur) quit();
+    renderIntro(); openModal('modal-race'); }
+  function renderIntro(msg){
+    const ok=available();
+    body(`<div class="card-title" style="margin-top:6px">SAME SKY</div>
+      <div class="par-line" style="margin-top:10px">Everyone gets the same board at the same moment. First to find every star wins.</div>
+      <div class="race-note">No hints. Three hearts. Up to four players.</div>
+      <button class="btn btn-primary" id="race-find" ${ok?'':'disabled style="opacity:.4"'}>FIND A RACE</button>
+      <div class="race-note" id="race-msg">${msg?esc(msg): ok
+        ?'Opens Game Center. Invite friends, or start and be matched with other players.'
+        :'Races use Game Center. Sign in to Game Center in the Settings app, then come back.'}</div>`);
+    const f=document.getElementById('race-find');
+    if(f) f.onclick=()=>{ if(!available()) return; f.disabled=true; f.style.opacity='.4';
+      document.getElementById('race-msg').textContent='Opening Game Center…';
+      B().match.find({min:2,max:4}); };
+  }
+  function renderLobby(){
+    if(!cur) return;
+    const st=x=> x.left?'LEFT' : cur.phase==='chart'?(x.ready?'READY':'CHARTING…') : 'JOINED';
+    const rows=cur.players.map(x=>`<div class="race-player${x.id===cur.me?' me':''}"><span>${esc(x.name)}${x.id===cur.me?' (you)':''}</span><span>${st(x)}</span></div>`).join('');
+    body(`<div class="card-title" style="margin-top:6px">${cur.round>1?'REMATCH':'GET READY'}</div>
+      <div class="race-players">${rows}</div>
+      <div class="race-note">${cur.phase==='wait'?'Waiting for the board…':'Building the same board on every phone…'}</div>`);
+  }
+
+  /* ---- native events ---- */
+  function onEvent(e){
+    if(!e||!e.t) return;
+    if(e.t==='start'){ start(e); return; }
+    if(e.t==='cancel'){ if(!cur&&document.getElementById('modal-race').classList.contains('active')) renderIntro(); return; }
+    if(e.t==='error'){ if(!cur) renderIntro('Game Center could not start a race. '+(e.msg||'')); else toast('Game Center: '+(e.msg||'error')); return; }
+    if(!cur){ if(e.t==='data') pending.push(e); return; }
+    if(e.t==='left'){ markLeft(e.id); return; }
+    if(e.t==='data'){ let m; try{ m=JSON.parse(e.data); }catch(x){ return; } onMsg(e.from,m); }
+  }
+  function start(e){
+    // An accepted invite can arrive in the middle of anything: park it safely.
+    if(state.mode!=='race'&&document.getElementById('screen-game').classList.contains('active')){
+      saveRun(); stopTimer(); closeHint(); closeTutorial(); }
+    document.querySelectorAll('.backdrop.active').forEach(x=>x.classList.remove('active'));
+    const me=e.me||{};
+    cur={me:me.id, phase:'wait', round:0, seed:null, puz:null, goWhenReady:false, wantAgain:false,
+         players:(e.players||[]).map(x=>({id:x.id,name:x.name||'Player'}))};
+    if(!P(cur.me)) cur.players.push({id:cur.me,name:me.name||'You'});
+    cur.players.forEach(reset);
+    renderLobby(); openModal('modal-race');
+    const q=pending; pending=[]; q.forEach(onEvent);
+    if(cur&&cur.phase==='wait'&&isHost()) newRound();
+  }
+  function reset(x){ x.n=0; x.h=3; x.secs=null; x.out=false; x.ready=false; x.left=!!x.left; }
+  function newRound(){
+    const sd=Math.random().toString(36).slice(2,10), r=cur.round+1;
+    send({k:'seed',s:sd,r:r,v:RACE_VER}); gotSeed(sd,r); }
+  function gotSeed(sd,r){
+    if(cur.seed===sd) return;
+    cur.round=r; cur.seed=sd; cur.puz=null; cur.phase='chart'; cur.goWhenReady=false; cur.wantAgain=false;
+    cur.players.forEach(reset);
+    clearTimeout(readyTimer); clearInterval(countTimer);
+    if(state.mode==='race'){ stopTimer(); }
+    closeModal('modal-result'); renderLobby(); openModal('modal-race');
+    PuzWorker.get('r',sd).then(pz=>{
+      if(!cur||cur.seed!==sd) return;
+      if(!pz){ toast('Could not chart the race board.'); quit(); return; }
+      cur.puz=pz; P(cur.me).ready=true; send({k:'ready',s:sd}); renderLobby();
+      if(cur.goWhenReady) countdown(); else hostCheck(); });
+    // nobody waits forever for a slow or silent phone
+    readyTimer=setTimeout(()=>{ if(cur&&cur.seed===sd&&isHost()&&cur.puz) go(); },20000);
+  }
+  function hostCheck(){
+    if(!isHost()||cur.phase!=='chart'||!cur.puz) return;
+    if(cur.players.every(x=>x.left||x.ready)) go(); }
+  function go(){ if(!cur||cur.phase!=='chart') return; send({k:'go',s:cur.seed}); countdown(); }
+  function countdown(){
+    cur.phase='count'; clearTimeout(readyTimer); clearInterval(countTimer);
+    let n=3; const draw=()=>{ body(`<div class="race-count display-face">${n}</div>
+      <div class="race-note">${cur.players.filter(x=>!x.left).map(x=>esc(x.name)).join(' · ')}</div>`);
+      tone(520+(3-n)*90,.09,.03,'triangle'); haptic('light'); };
+    draw(); openModal('modal-race');
+    countTimer=setInterval(()=>{ n--; if(n>0){ draw(); return; }
+      clearInterval(countTimer); closeModal('modal-race'); begin(); },1000);
+  }
+  function begin(){
+    if(!cur) return;
+    cur.phase='race'; cur.sentN=-1; cur.sentH=-1;
+    const pr=Store.get(); pr.racesRun=(pr.racesRun||0)+1; Store.save();
+    beginPuzzle(cur.puz,'race','RACE'+(cur.round>1?' '+cur.round:''),{fresh:true});
+    tone(880,.14,.04,'triangle'); renderBar(); }
+
+  /* ---- messages from the other phones ---- */
+  function onMsg(from,m){
+    if(!m||!m.k) return;
+    let x=P(from);
+    if(!x){ x={id:from,name:'Player'}; reset(x); cur.players.push(x); }
+    if(m.k==='seed'){
+      if(m.v!==RACE_VER) toast('Someone in this race has a different version of Stardoku.');
+      gotSeed(m.s,m.r); return; }
+    if(m.k==='ready'){ if(m.s===cur.seed){ x.ready=true; if(cur.phase==='chart') renderLobby(); hostCheck(); } return; }
+    if(m.k==='go'){ if(m.s===cur.seed&&cur.phase==='chart'){ if(cur.puz) countdown(); else cur.goWhenReady=true; } return; }
+    if(m.k==='p'){ x.n=m.n|0; x.h=m.h|0; renderBar(); return; }
+    if(m.k==='fin'){ x.secs=m.secs|0; x.n=cur.puz?cur.puz.N:x.n;
+      if(racing()&&!state.solved&&!state.failed) toast(`${x.name} finished in ${fmt(x.secs)}.`);
+      renderBar(); refreshResult(); return; }
+    if(m.k==='out'){ x.out=true; renderBar(); refreshResult(); return; }
+    if(m.k==='again'){ cur.wantAgain=true;
+      if(cur.phase==='done') refreshResult(); else toast(`${x.name} wants a rematch.`);
+      return; }
+    if(m.k==='bye'){ markLeft(from); return; }
+  }
+  function markLeft(id){
+    const x=P(id); if(!cur||!x||x.left||id===cur.me) return;
+    x.left=true; toast(`${x.name} left the race.`);
+    if(cur.phase==='wait'&&isHost()) newRound();
+    else if(cur.phase==='chart'){ renderLobby(); hostCheck(); }
+    renderBar(); refreshResult(); }
+
+  /* ---- my own progress ---- */
+  function progress(){
+    if(!racing()) return;
+    let n=0; for(const c of state.cellState) if(c===CELL_STAR) n++;
+    const me=P(cur.me); me.n=n; me.h=state.hearts;
+    if(n===cur.sentN&&state.hearts===cur.sentH) return;
+    cur.sentN=n; cur.sentH=state.hearts; send({k:'p',n:n,h:state.hearts}); }
+  function finished(secs){
+    if(!racing()) return;
+    const me=P(cur.me); me.secs=secs; me.n=state.N;
+    cur.place=1+others().filter(x=>x.secs!=null&&x.secs<=secs).length;
+    cur.phase='done'; send({k:'fin',secs:secs});
+    const pr=Store.get();
+    if(cur.place===1&&others().length){ pr.racesWon=(pr.racesWon||0)+1; Store.save(); } }
+  function out(){ if(!racing()) return; P(cur.me).out=true; cur.phase='done'; send({k:'out'}); }
+  /* winning a race against at least one other player pays a little extra */
+  function bonus(){ return cur&&cur.place===1&&others().length?20:0; }
+  function quit(){
+    if(!cur) return;
+    send({k:'bye'}); try{ B().match.leave(); }catch(e){}
+    clearTimeout(readyTimer); clearInterval(countTimer);
+    cur=null; pending=[];
+    document.getElementById('race-bar').style.display='none'; }
+
+  /* ---- the bar under the star tracker ---- */
+  function renderBar(){
+    const el=document.getElementById('race-bar'); if(!el||!cur||state.mode!=='race') return;
+    const N=cur.puz?cur.puz.N:state.N;
+    el.innerHTML=others().map(x=>{
+      const right= x.left?'LEFT' : x.out?'OUT' : x.secs!=null?fmt(x.secs) : '♥'.repeat(Math.max(0,x.h));
+      let dots=''; for(let i=0;i<N;i++) dots+=`<i class="rb-dot${i<x.n?' on':''}"></i>`;
+      return `<div class="rb-row${x.left||x.out?' gone':''}"><span class="rb-name">${esc(x.name)}</span><span class="rb-track">${dots}</span><span class="rb-state">${right}</span></div>`;
+    }).join('') || `<div class="rb-row"><span class="rb-name">Everyone left</span></div>`;
+  }
+
+  /* ---- results ---- */
+  function standings(){
+    const rank=x=> x.secs!=null?0 : (!x.out&&!x.left)?1 : x.out?2 : 3;
+    return cur.players.slice().sort((a,b)=>rank(a)-rank(b) || (rank(a)===0?a.secs-b.secs:b.n-a.n)); }
+  const ORD=['1ST','2ND','3RD','4TH'];
+  function standingsHtml(){
+    return standings().map((x,i)=>{
+      const right= x.secs!=null?fmt(x.secs) : x.left?'LEFT' : x.out?'OUT OF HEARTS' : `${x.n} / ${cur.puz?cur.puz.N:state.N} · RACING`;
+      const pos= x.secs!=null?ORD[i]+' ':'';
+      return `<div class="race-player${x.id===cur.me?' me':''}"><span>${pos}${esc(x.name)}${x.id===cur.me?' (you)':''}</span><span>${right}</span></div>`;
+    }).join(''); }
+  function showResult(failed){
+    if(!cur){ refreshMenu(); showScreen('home'); return; }
+    const me=P(cur.me), p=Store.get();
+    let html=`<div class="card-eyebrow">RACE${cur.round>1?' '+cur.round:''}</div>`;
+    if(failed) html+=`<div class="card-title fail">OUT OF HEARTS</div>`;
+    else html+=`<div class="card-title">${cur.place===1?(others().length?'YOU WON':'SOLVED'):ORD[cur.place-1]+' PLACE'}</div>
+      <div class="big-time">${fmt(me.secs)}</div>
+      <div class="par-line">${DUST_ICON} <b>+${state.lastDust}</b> stardust${bonus()?' (includes <b>20</b> for the win)':''} · <b>${dust()}</b> total</div>`;
+    html+=`<div class="race-players" id="race-standings">${standingsHtml()}</div>
+      <div id="race-again-note" class="race-note"></div>
+      <button class="btn btn-primary" id="r-race-again">REMATCH</button>
+      <button class="btn btn-ghost" id="r-race-leave">LEAVE RACE</button>
+      <div class="race-note">Races played <b>${p.racesRun||0}</b> · won <b>${p.racesWon||0}</b></div>`;
+    document.getElementById('result-card').innerHTML=html;
+    document.getElementById('r-race-again').addEventListener('click',()=>{
+      if(!cur) return;
+      if(isHost()){
+        if(others().some(x=>!x.left&&!x.out&&x.secs==null)){ toast('Wait for everyone to finish first.'); return; }
+        newRound(); }
+      else { send({k:'again'}); document.getElementById('race-again-note').textContent='Asked for a rematch. It starts when everyone has finished.'; } });
+    document.getElementById('r-race-leave').addEventListener('click',()=>afterResult(()=>{
+      quit(); stopTimer(); refreshMenu(); showScreen('home'); }));
+    refreshResult();
+    document.getElementById('modal-result').classList.add('active');
+  }
+  function refreshResult(){
+    const el=document.getElementById('race-standings'); if(!el||!cur) return;
+    el.innerHTML=standingsHtml();
+    const alone=!others().some(x=>!x.left);
+    const b=document.getElementById('r-race-again'), note=document.getElementById('race-again-note');
+    if(b) b.style.display=alone?'none':'';
+    if(note){ if(alone) note.textContent='Everyone else has left the race.';
+      else if(cur.wantAgain) note.textContent=isHost()?'Someone wants a rematch. Tap REMATCH to start it.':'A rematch has been asked for.'; }
+  }
+
+  // closing the lobby before the race starts leaves the match
+  function closeLobby(){ if(cur&&cur.phase!=='race'&&cur.phase!=='done') quit(); closeModal('modal-race'); }
+  return { open, closeLobby, onEvent, progress, finished, out, bonus, quit, showResult, active:()=>!!cur };
+})();
+window.__sdMatch=function(e){ try{ Race.onEvent(typeof e==='string'?JSON.parse(e):e); }catch(x){} };
 
 /* ================= calendar ================= */
 let calMonth=null;
@@ -4980,6 +5245,8 @@ const ICONS={
   voyage:`<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M24 6 L24 32"/><path d="M24 9 L37 27 L24 27 Z" fill="currentColor" stroke="none" opacity=".9"/><path d="M24 12 L12 27 L24 27" /><path d="M7 34 q6 4 11 0 q6 -4 11 0 q6 4 11 0"/><path d="M7 41 q6 4 11 0 q6 -4 11 0 q6 4 11 0" opacity=".45"/></svg>`,
   daily:`<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="24" cy="24" r="15"/><polygon points="24,15 26.6,21.6 33.7,22 28.3,26.5 30,33.4 24,29.6 18,33.4 19.7,26.5 14.3,22 21.4,21.6" fill="currentColor" stroke="none"/></svg>`,
   singularity:`<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6"><ellipse cx="24" cy="24" rx="19" ry="6"/><ellipse cx="24" cy="24" rx="13" ry="4" opacity=".55"/><circle cx="24" cy="24" r="7" fill="currentColor" stroke="none"/><circle cx="24" cy="24" r="7" stroke="currentColor" stroke-width="1.4" fill="none"/></svg>`,
+  // two stars streaking side by side
+  race:`<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M5 17h15M9 22h9" opacity=".55"/><path d="M5 31h13M10 36h8" opacity=".55"/><polygon points="31,10 33.3,15.6 39.3,16 34.7,19.9 36.2,25.8 31,22.6 25.8,25.8 27.3,19.9 22.7,16 28.7,15.6" fill="currentColor" stroke="none"/><polygon points="29,24 31.3,29.6 37.3,30 32.7,33.9 34.2,39.8 29,36.6 23.8,39.8 25.3,33.9 20.7,30 26.7,29.6" stroke-linejoin="round"/></svg>`,
   free:`<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="8" y="8" width="14" height="14" rx="3"/><rect x="26" y="8" width="14" height="14" rx="3"/><rect x="8" y="26" width="14" height="14" rx="3"/><rect x="26" y="26" width="14" height="14" rx="3"/></svg>`};
 
 /* ================= orbital dial =================
@@ -5011,6 +5278,10 @@ function dialModes(){
     sub:(p.singularityRound||1)>1?('Run in progress at round '+p.singularityRound+'. One life, no marks.'):'One life, and no marks at all. It climbs very slowly.',
     stats:[['ROUND',(p.singularityRound||1)],['BEST',(p.singularityBest||0)]],
     cta:'PLAY', act:()=>showIntro('singularity',startSingularity)},
+   {key:'race',name:'RACE',icon:ICONS.race,open:U.daily,
+    sub:'Race friends or other players on the same board. First to find every star wins.',
+    stats:[['WON',p.racesWon||0],['RACED',p.racesRun||0]],
+    cta:'RACE', act:()=>Race.open()},
    {key:'free',name:'FREE FLIGHT',icon:ICONS.free,open:U.free,
     sub:'No streak, no pressure. Pick a size and wander.',
     stats:[['STARDUST',p.stardust||0],['SIZES',4]],
@@ -5406,7 +5677,7 @@ function init(){
   refreshMenu(); buildTierList();
   state.voyageLevel=Store.get().voyageLevel;
   const $=id=>document.getElementById(id);
-  $('btn-back').addEventListener('click',()=>{ saveRun(); stopTimer(); closeHint(); closeTutorial(); refreshMenu(); showScreen('home'); });
+  $('btn-back').addEventListener('click',()=>{ if(state.mode==='race') Race.quit(); saveRun(); stopTimer(); closeHint(); closeTutorial(); refreshMenu(); showScreen('home'); });
   $('btn-map-back').addEventListener('click',()=>{ refreshMenu(); showScreen('home'); });
   $('btn-settings2').addEventListener('click',()=>{ renderSettings(); openModal('modal-settings'); });
   attachDial();
@@ -5537,6 +5808,7 @@ function init(){
     PUZ_CACHE.clear();
     refreshMenu(); renderStarMap(); closeModal('modal-settings'); toast('Progress erased.'); });
   $('coach-next').addEventListener('click',coachNext);
+  $('race-close').addEventListener('click',()=>Race.closeLobby());
   $('btn-leaders').addEventListener('click',()=>window.SDBridge.leaderboard.show(null));
   refreshLeadersButton();
   // coming back to the app: pick up progress made on another device meanwhile
